@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Creditos, Locucao, Locutor, Usuario } from "@/lib/tipos";
 import { contagemLocucoes, corDaVoz, diaMes, duracao, numero, plural } from "@/lib/formato";
 import { pegarJson } from "@/lib/cliente";
-import { IconeAtualizar, IconeBusca, IconeEditar, IconeMais, IconeMicrofone, IconePausa, IconePlay, Onda } from "./Icones";
+import { IconeBusca, IconeEditar, IconeMais, IconeMicrofone, IconePausa, IconePlay, Onda } from "./Icones";
 import JanelaGeracao from "./JanelaGeracao";
 import JanelaLocutor from "./JanelaLocutor";
 
@@ -80,7 +80,6 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
   const [contagens, setContagens] = useState<Record<string, number>>({});
   const [creditos, setCreditos] = useState<Creditos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [atualizando, setAtualizando] = useState(false);
 
   const [busca, setBusca] = useState("");
   const [idioma, setIdioma] = useState("todos");
@@ -91,18 +90,15 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
 
   const tocador = useTocador();
 
-  const carregarLocutores = useCallback(async (forcar = false) => {
-    setAtualizando(true);
+  const carregarLocutores = useCallback(async () => {
     try {
-      const d = await pegarJson<{ locutores: Locutor[]; contagens: Record<string, number> }>(`/api/locutores${forcar ? "?atualizar=1" : ""}`);
+      const d = await pegarJson<{ locutores: Locutor[]; contagens: Record<string, number> }>("/api/locutores");
       setLocutores(d.locutores);
       setContagens(d.contagens);
       setErro(null);
     } catch (e) {
       setErro((e as Error).message);
       setLocutores((l) => l ?? []);
-    } finally {
-      setAtualizando(false);
     }
   }, []);
 
@@ -228,11 +224,8 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
             ))}
           </div>
           <span className="contagem">{locutores ? plural(filtrados.length, "locutor", "locutores") : ""}</span>
-          <button type="button" className="botao-secundario empurra" onClick={() => carregarLocutores(true)} disabled={atualizando} title="Confere de novo no ElevenLabs se as vozes continuam disponíveis">
-            {atualizando ? <span className="carregando" aria-hidden="true" /> : <IconeAtualizar />}Atualizar lista
-          </button>
           {usuario.admin && (
-            <button type="button" className="botao-secundario" onClick={() => { tocador.parar(); setEdicao({ id: null }); }}>
+            <button type="button" className="botao-secundario empurra" onClick={() => { tocador.parar(); setEdicao({ id: null }); }}>
               <IconeMais />Adicionar locutor
             </button>
           )}

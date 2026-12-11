@@ -9,7 +9,7 @@ import { NOMES_IDIOMAS, SEXOS } from "@/lib/vozes";
 import { corDaVoz, diaMes, numero } from "@/lib/formato";
 import { enviarJson } from "@/lib/cliente";
 import { supabaseNoNavegador } from "@/lib/supabase/browser";
-import { IconeEnviar, IconeFechar, IconePausa, IconePlay } from "./Icones";
+import { IconeEnviar, IconeFechar, IconePausa, IconePlay, IconeSeta } from "./Icones";
 import type { Tocador } from "./Locutores";
 
 type Props = {
@@ -30,6 +30,7 @@ function rotuloSituacao(l: { situacao: Locutor["situacao"] }): string {
 /** Campos editáveis do locutor. */
 function Campos({ dados, onMudar }: { dados: DadosLocutor; onMudar: (d: DadosLocutor) => void }) {
   const [tonsTexto, setTonsTexto] = useState(dados.tons.join(", "));
+  const [idiomasAbertos, setIdiomasAbertos] = useState(false);
   const principal = dados.idiomas[0] ?? "Português (BR)";
   const outros = dados.idiomas.slice(1);
   const opcoes = [...new Set([...NOMES_IDIOMAS, ...dados.idiomas])];
@@ -59,11 +60,27 @@ function Campos({ dados, onMudar }: { dados: DadosLocutor; onMudar: (d: DadosLoc
         </div>
       </div>
       <div className="campo">
-        <div className="campo-nome">Também fala <small>· aparece no filtro de idioma</small></div>
-        <div className="chips">
-          {opcoes.filter((i) => i !== principal).map((i) => (
-            <button key={i} type="button" className="chip-idioma" aria-pressed={outros.includes(i)} onClick={() => alternarOutro(i)}>{i}</button>
-          ))}
+        <button
+          type="button"
+          className="botao-idiomas"
+          aria-expanded={idiomasAbertos}
+          aria-controls="loc-outros-idiomas"
+          onClick={() => setIdiomasAbertos((a) => !a)}
+        >
+          <span>
+            Também fala · <strong>{outros.length === 0 ? "nenhum" : outros.length === 1 ? outros[0] : `${outros.length} idiomas`}</strong>
+          </span>
+          <small>aparece no filtro de idioma</small>
+          <span className="seta"><IconeSeta /></span>
+        </button>
+        <div id="loc-outros-idiomas" className="recolhivel" data-aberto={idiomasAbertos} inert={!idiomasAbertos}>
+          <div>
+            <div className="chips">
+              {opcoes.filter((i) => i !== principal).map((i) => (
+                <button key={i} type="button" className="chip-idioma" aria-pressed={outros.includes(i)} onClick={() => alternarOutro(i)}>{i}</button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
       <div className="campo">
@@ -142,7 +159,8 @@ export default function JanelaLocutor({ locutor: inicial, tocador, onFechar, onS
       setDados(null);
       const v = await enviarJson<VozEncontrada>("/api/locutores/consultar", "POST", { vozId: entrada });
       setEncontrada(v);
-      setDados(v.sugestao);
+      // Só o idioma principal vem do ElevenLabs; os outros a pessoa marca se quiser.
+      setDados({ ...v.sugestao, idiomas: v.sugestao.idiomas.slice(0, 1) });
       setSalvarNaConta(false);
     });
 

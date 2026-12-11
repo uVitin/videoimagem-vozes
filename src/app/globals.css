@@ -215,6 +215,16 @@ input[type="checkbox"] { accent-color: var(--destaque); width: 18px; height: 18p
 .campo input[type="text"], .campo select { height: 44px; padding: 0 12px; border-radius: 10px; background: var(--superficie-3); border: 1px solid var(--borda); width: 100%; }
 .campo-linha { display: flex; flex-wrap: wrap; gap: 14px; }
 .chip-idioma { height: 34px; padding: 0 12px; border-radius: 999px; background: var(--superficie-2); border: 1px solid var(--borda); font-size: 12px; }
+.botao-idiomas { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 14px; border-radius: 10px;
+  background: var(--superficie-2); border: 1px solid var(--borda); color: var(--apagado); font-size: 13px; text-align: left; transition: border-color 0.2s ease; }
+.botao-idiomas:hover { border-color: var(--destaque); }
+.botao-idiomas strong { color: var(--texto); font-weight: 600; }
+.botao-idiomas small { color: var(--apagado-2); font-size: 11px; }
+.botao-idiomas .seta { display: flex; margin-left: auto; color: var(--apagado); transition: transform 0.3s ease; }
+.botao-idiomas[aria-expanded="true"] .seta { transform: rotate(180deg); }
+.recolhivel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease, margin-top 0.35s ease; }
+.recolhivel > div { overflow: hidden; min-height: 0; }
+.recolhivel[data-aberto="true"] { grid-template-rows: 1fr; opacity: 1; margin-top: 10px; }
 .chip-idioma[aria-pressed="true"] { border-color: var(--destaque); background: var(--destaque-fundo); color: var(--texto); }
 .linha-botoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .linha-botoes.esquerda { justify-content: flex-start; }
