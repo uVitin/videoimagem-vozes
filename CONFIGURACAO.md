@@ -83,6 +83,15 @@ Pronto: abra o endereço, clique em **Entrar com Google** e use o e-mail @videoi
 
 ---
 
+## 5. Google Drive: cópia de cada locução
+
+Cada locutor tem uma pasta com o nome dele dentro de **JOBS › DEMOS › !DEMOS AI**, e cada locução gerada sobe para lá em MP3 e WAV, logo depois da geração. Se o Drive falhar, a locução fica pendente e sobe na próxima geração.
+
+- Quem grava é a conta de serviço `app-vozes-drive@app-vozes.iam.gserviceaccount.com` (Google Cloud, projeto **App Vozes**, com a Google Drive API ligada). Ela só tem acesso à pasta "!DEMOS AI", como administradora de conteúdo.
+- Na Vercel, a variável `GOOGLE_DRIVE_CREDENCIAIS` guarda o conteúdo inteiro do arquivo `.json` da chave dessa conta. Sem ela, o app funciona normalmente, só não copia para o Drive.
+- No computador, salve o arquivo como `drive-chave.json` na pasta do app (o git ignora) e ponha `GOOGLE_DRIVE_CREDENCIAIS_ARQUIVO=./drive-chave.json` no `.env.local`.
+- Para mandar o que ficou pendente de uma vez, um administrador pode chamar `POST /api/drive/sincronizar` (envia um lote por chamada e diz quantas faltam).
+
 ## Testar no seu computador
 
 Com o Node instalado, dentro da pasta `app-vozes`:

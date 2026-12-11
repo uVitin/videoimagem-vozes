@@ -45,3 +45,6 @@ next-env.d.ts
 
 # exemplo de configuração pode ir para o git
 !.env.example
+
+# chave da conta de serviço do Google Drive (só no computador)
+drive-chave*.json

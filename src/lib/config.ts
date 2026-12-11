@@ -23,6 +23,13 @@ export const config = {
 
   ffmpegPath: texto("FFMPEG_PATH"),
 
+  // Cópia de cada locução no Google Drive (pasta "!DEMOS AI" do drive JOBS).
+  // Credenciais: o conteúdo do arquivo .json da conta de serviço (na Vercel)
+  // ou o caminho desse arquivo (no computador, para testar).
+  driveCredenciais: texto("GOOGLE_DRIVE_CREDENCIAIS"),
+  driveCredenciaisArquivo: texto("GOOGLE_DRIVE_CREDENCIAIS_ARQUIVO"),
+  drivePasta: texto("GOOGLE_DRIVE_PASTA") || "17KlqnKD_8JDGvpilW2U67ndIxDWywe3V",
+
   // E-mails que podem adicionar, editar e remover locutores (separados por vírgula).
   // Vazio = todo mundo que entra com o e-mail da empresa é administrador.
   admins: texto("ADMINS")
@@ -33,6 +40,10 @@ export const config = {
 
 export const supabaseConfigurado = Boolean(
   config.supabaseUrl && config.supabasePublishableKey && config.supabaseSecretKey,
+);
+
+export const driveConfigurado = Boolean(
+  supabaseConfigurado && (config.driveCredenciais || config.driveCredenciaisArquivo),
 );
 
 export function emailPermitido(email: string | null | undefined): boolean {

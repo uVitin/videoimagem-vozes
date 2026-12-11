@@ -57,3 +57,17 @@ alter table public.locutores enable row level security;
 insert into storage.buckets (id, name, public)
 values ('demos', 'demos', false)
 on conflict (id) do nothing;
+
+-- ---------- Cópia no Google Drive ----------
+-- Pasta de cada locutor no Drive (continua registrada mesmo se o locutor sair do catálogo).
+create table if not exists public.drive_pastas (
+  voz_id   text primary key,
+  pasta_id text not null,
+  nome     text not null
+);
+
+alter table public.drive_pastas enable row level security;
+
+-- Arquivos (MP3 e WAV) de cada locução no Drive. Vazio = ainda não subiu.
+alter table public.locucoes add column if not exists drive_arquivos   text[];
+alter table public.locucoes add column if not exists drive_enviada_em timestamptz;

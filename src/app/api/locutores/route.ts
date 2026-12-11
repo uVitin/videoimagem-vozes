@@ -1,5 +1,7 @@
 // Catálogo de locutores: GET lista (todos veem), POST adiciona pelo voice ID (só administradores).
 
+import { after } from "next/server";
+import { garantirPasta } from "@/lib/drive";
 import { exigirAdmin, exigirUsuario } from "@/lib/sessao";
 import { inserirRegistro, listarRegistros, obterRegistro, paraLocutor, type Registro } from "@/lib/catalogo";
 import { verificarCatalogo } from "@/lib/disponibilidade";
@@ -64,7 +66,10 @@ export async function POST(request: Request) {
       oculto: false,
       verificadoEm: agora,
     };
-    return Response.json({ locutor: paraLocutor(await inserirRegistro(novo)) });
+    const salvo = await inserirRegistro(novo);
+    // Pasta do locutor no Google Drive, criada depois da resposta.
+    after(() => garantirPasta(salvo.id, salvo.nome));
+    return Response.json({ locutor: paraLocutor(salvo) });
   } catch (e) {
     return respostaDeErro(e);
   }

@@ -1,5 +1,7 @@
 // Gera uma locução: ElevenLabs → tratamento de volume do app → histórico.
 
+import { after } from "next/server";
+import { sincronizarEmSegundoPlano } from "@/lib/drive";
 import { exigirUsuario } from "@/lib/sessao";
 import { gerarFala, vozNaoEncontrada } from "@/lib/elevenlabs";
 import { atualizarRegistro, obterRegistro } from "@/lib/catalogo";
@@ -83,6 +85,8 @@ export async function POST(request: Request) {
       },
       tratado,
     );
+    // A cópia no Google Drive sobe depois da resposta, sem fazer a pessoa esperar.
+    after(sincronizarEmSegundoPlano);
     return Response.json({ locucao });
   } catch (e) {
     return respostaDeErro(e);
