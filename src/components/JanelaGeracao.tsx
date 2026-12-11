@@ -23,6 +23,7 @@ import {
   type ModoId,
 } from "@/lib/modos";
 import { contagemLocucoes, duracao, numero, quando } from "@/lib/formato";
+import { enviarJson } from "@/lib/cliente";
 import { IconeBaixar, IconeBrilho, IconeFechar, IconePausa, IconePlay } from "./Icones";
 import type { Tocador } from "./Locutores";
 
@@ -33,15 +34,19 @@ type Props = {
   cor: string;
   total: number;
   tocador: Tocador;
+  /** Administradores podem transformar uma locução do histórico no demo do locutor. */
+  admin: boolean;
   onFechar: () => void;
   onGerada: (l: Locucao) => void;
+  /** O locutor mudou (demo novo, ou ficou indisponível ao gerar). */
+  onLocutor: (l: Locutor) => void;
 };
 
 function ganhoRotulo(db: number): string {
   return `${db > 0 ? "+" : db < 0 ? "−" : ""}${Math.abs(db)} dB`;
 }
 
-export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGerada }: Props) {
+export default function JanelaGeracao({ voz, cor, total, tocador, admin, onFechar, onGerada, onLocutor }: Props) {
   const [texto, setTexto] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem(RASCUNHO) ?? ""));
   const [modo, setModo] = useState<ModoId>("auto");
   const [modeloEscolhido, setModeloEscolhido] = useState<ModeloId>("eleven_v4");
@@ -50,6 +55,7 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
   const [novas, setNovas] = useState<string[]>([]);
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [demoDe, setDemoDe] = useState<{ id: string; estado: "salvando" | "ok" } | null>(null);
 
   const areaTexto = useRef<HTMLTextAreaElement>(null);
   const cursor = useRef<number | null>(null);
@@ -139,7 +145,10 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
         body: JSON.stringify({ vozId: voz.id, texto, modo, modelo: modeloEscolhido, ajustes }),
       });
       const corpo = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(corpo.erro ?? `Erro ${r.status}`);
+      if (!r.ok) {
+        if (corpo.indisponivel) onLocutor({ ...voz, indisponivel: true });
+        throw new Error(corpo.erro ?? `Erro ${r.status}`);
+      }
       const nova = corpo.locucao as Locucao;
       setHistorico((h) => [nova, ...(h ?? [])]);
       setNovas((n) => [nova.id, ...n]);
@@ -150,7 +159,21 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
     } finally {
       setGerando(false);
     }
-  }, [texto, gerando, voz.id, modo, modeloEscolhido, ajustes, onGerada, tocador]);
+  }, [texto, gerando, voz, modo, modeloEscolhido, ajustes, onGerada, onLocutor, tocador]);
+
+  const usarComoDemo = async (locucaoId: string) => {
+    setDemoDe({ id: locucaoId, estado: "salvando" });
+    setErro(null);
+    try {
+      const { locutor } = await enviarJson<{ locutor: Locutor }>(`/api/locutores/${encodeURIComponent(voz.id)}/demo`, "POST", { locucaoId });
+      if (tocador.tocando === demoChave) tocador.parar();
+      onLocutor(locutor);
+      setDemoDe({ id: locucaoId, estado: "ok" });
+    } catch (e) {
+      setDemoDe(null);
+      setErro((e as Error).message);
+    }
+  };
 
   const expressivo = modeloPorId(modeloEscolhido).expressivo;
   const totalAtual = Math.max(total, historico?.length ?? 0);
@@ -165,7 +188,7 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
             <div>{[voz.sexo, voz.idioma, ...voz.tons].join(" · ")}</div>
           </div>
           {voz.previewUrl && (
-            <button type="button" className="botao-secundario" onClick={() => tocador.alternar(demoChave, voz.previewUrl!)}>
+            <button type="button" className="botao-secundario" onClick={() => tocador.alternar(demoChave, voz.previewUrl!)} title={voz.demoProprio ? "Demo próprio do app" : "Prévia do ElevenLabs"}>
               {tocador.tocando === demoChave ? <IconePausa tamanho={12} /> : <IconePlay tamanho={12} />}
               {tocador.tocando === demoChave ? "Pausar" : "Ouvir"} demo
             </button>
@@ -280,12 +303,15 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
               </div>
               <div className="gerar-lado">
                 <span>{numero(texto.length)} caracteres</span>
-                <button type="button" className="gerar" onClick={gerar} disabled={!texto.trim() || gerando}>
+                <button type="button" className="gerar" onClick={gerar} disabled={!texto.trim() || gerando || voz.indisponivel}>
                   {gerando ? <><span className="carregando" aria-hidden="true" /> GERANDO…</> : "GERAR"}
                   <small><IconeBrilho />{numero(custo)} créditos</small>
                 </button>
               </div>
             </div>
+            {voz.indisponivel && !erro && (
+              <div className="erro" role="status">Essa voz está indisponível no ElevenLabs, então não dá para gerar. O histórico abaixo continua disponível.</div>
+            )}
             {erro && <div className="erro" role="alert">{erro}</div>}
           </div>
 
@@ -316,6 +342,17 @@ export default function JanelaGeracao({ voz, cor, total, tocador, onFechar, onGe
                       <div className="item-meta">{meta}</div>
                     </div>
                     <div className="baixar">
+                      {admin && (
+                        <button
+                          type="button"
+                          className="usar-demo"
+                          onClick={() => usarComoDemo(h.id)}
+                          disabled={demoDe?.estado === "salvando"}
+                          title="Esta locução passa a ser o demo do cartão"
+                        >
+                          {demoDe?.id === h.id ? (demoDe.estado === "salvando" ? <span className="carregando" aria-hidden="true" /> : "É o demo ✓") : "Usar como demo"}
+                        </button>
+                      )}
                       <a href={`${url}?formato=mp3&baixar=1`} download><IconeBaixar />MP3</a>
                       <a href={`${url}?formato=wav&baixar=1`} download><IconeBaixar />WAV</a>
                     </div>

@@ -68,6 +68,22 @@ export function IconeBaixar() {
   );
 }
 
+export function IconeEditar() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" />
+    </svg>
+  );
+}
+
+export function IconeEnviar() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 16V5m0 0-4 4m4-4 4 4M5 20h14" />
+    </svg>
+  );
+}
+
 export function IconeBrilho() {
   return (
     <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">

@@ -22,6 +22,12 @@ export const config = {
   mockElevenLabs: !isProd && texto("ELEVENLABS_MOCK") === "1",
 
   ffmpegPath: texto("FFMPEG_PATH"),
+
+  // E-mails que podem adicionar, editar e remover locutores (separados por vírgula).
+  admins: texto("ADMINS")
+    .split(/[,;\s]+/)
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
 };
 
 export const supabaseConfigurado = Boolean(
@@ -33,6 +39,13 @@ export function emailPermitido(email: string | null | undefined): boolean {
   return email.toLowerCase().endsWith("@" + config.dominioPermitido);
 }
 
+/** Administradores cuidam do catálogo de locutores. No teste local sem login, o usuário de teste é administrador. */
+export function ehAdmin(email: string | null | undefined): boolean {
+  if (config.devSemLogin) return true;
+  if (!email) return false;
+  return config.admins.includes(email.toLowerCase());
+}
+
 /** O que falta configurar para o app funcionar de verdade (vazio = tudo certo). */
 export function pendenciasDeConfiguracao(): string[] {
   const faltando: string[] = [];
@@ -42,5 +55,6 @@ export function pendenciasDeConfiguracao(): string[] {
     if (!config.supabasePublishableKey) faltando.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
     if (!config.supabaseSecretKey) faltando.push("SUPABASE_SECRET_KEY");
   }
+  if (config.admins.length === 0 && !config.devSemLogin) faltando.push("ADMINS");
   return faltando;
 }

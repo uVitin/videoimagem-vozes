@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Creditos, Locucao, Locutor, Usuario } from "@/lib/tipos";
 import { contagemLocucoes, corDaVoz, diaMes, duracao, numero, plural } from "@/lib/formato";
-import { IconeAtualizar, IconeBusca, IconeMais, IconeMicrofone, IconePausa, IconePlay, Onda } from "./Icones";
+import { pegarJson } from "@/lib/cliente";
+import { IconeAtualizar, IconeBusca, IconeEditar, IconeMais, IconeMicrofone, IconePausa, IconePlay, Onda } from "./Icones";
 import JanelaGeracao from "./JanelaGeracao";
+import JanelaLocutor from "./JanelaLocutor";
 
 export type Tocador = {
   /** Chave do que está tocando ("demo:<voz>" ou "loc:<id>"). */
@@ -71,13 +73,6 @@ function useTocador(): Tocador {
   return { tocando, progresso, duracoes, alternar, parar };
 }
 
-async function pegarJson<T>(url: string): Promise<T> {
-  const r = await fetch(url, { cache: "no-store" });
-  const corpo = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((corpo as { erro?: string }).erro ?? `Erro ${r.status}`);
-  return corpo as T;
-}
-
 const PRIMEIRO_IDIOMA = "Português (BR)";
 
 export default function Locutores({ usuario, pendencias, comLogin }: { usuario: Usuario; pendencias: string[]; comLogin: boolean }) {
@@ -91,6 +86,8 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
   const [idioma, setIdioma] = useState("todos");
   const [sexo, setSexo] = useState("todos");
   const [aberta, setAberta] = useState<string | null>(null);
+  /** Janela de administrador: { id: null } adiciona um locutor novo. */
+  const [edicao, setEdicao] = useState<{ id: string | null } | null>(null);
 
   const tocador = useTocador();
 
@@ -141,6 +138,23 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
   }, [locutores, busca, idioma, sexo]);
 
   const vozAberta = locutores?.find((v) => v.id === aberta) ?? null;
+  const vozEditada = edicao?.id ? locutores?.find((v) => v.id === edicao.id) ?? null : null;
+
+  const aoSalvarLocutor = useCallback((l: Locutor) => {
+    setLocutores((lista) => {
+      const sem = (lista ?? []).filter((v) => v.id !== l.id);
+      return [...sem, l].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    });
+  }, []);
+
+  const aoRemoverLocutor = useCallback((id: string) => {
+    setLocutores((lista) => (lista ?? []).filter((v) => v.id !== id));
+  }, []);
+
+  const fecharEdicao = useCallback(() => {
+    tocador.parar();
+    setEdicao(null);
+  }, [tocador]);
 
   const aoGerar = useCallback(
     (l: Locucao) => {
@@ -214,12 +228,14 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
             ))}
           </div>
           <span className="contagem">{locutores ? plural(filtrados.length, "locutor", "locutores") : ""}</span>
-          <button type="button" className="botao-secundario empurra" onClick={() => carregarLocutores(true)} disabled={atualizando} title="Busca de novo as vozes da conta do ElevenLabs">
+          <button type="button" className="botao-secundario empurra" onClick={() => carregarLocutores(true)} disabled={atualizando} title="Confere de novo no ElevenLabs se as vozes continuam disponíveis">
             {atualizando ? <span className="carregando" aria-hidden="true" /> : <IconeAtualizar />}Atualizar lista
           </button>
-          <a className="botao-secundario" href="https://elevenlabs.io/app/voice-library" target="_blank" rel="noreferrer" title="Adicione a voz na conta do ElevenLabs. Depois clique em Atualizar lista.">
-            <IconeMais />Adicionar locutor
-          </a>
+          {usuario.admin && (
+            <button type="button" className="botao-secundario" onClick={() => { tocador.parar(); setEdicao({ id: null }); }}>
+              <IconeMais />Adicionar locutor
+            </button>
+          )}
         </div>
 
         {erro && <div className="aviso" role="alert">{erro}</div>}
@@ -227,7 +243,13 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
         {!locutores ? (
           <div className="vazio"><span className="carregando" aria-hidden="true" /> Carregando locutores…</div>
         ) : filtrados.length === 0 ? (
-          <div className="vazio">{locutores.length === 0 ? "Nenhuma voz na conta do ElevenLabs ainda." : "Nenhum locutor com esses filtros."}</div>
+          <div className="vazio">
+            {locutores.length > 0
+              ? "Nenhum locutor com esses filtros."
+              : usuario.admin
+                ? <>Nenhum locutor no catálogo ainda. Clique em <strong>Adicionar locutor</strong> e cole o voice ID do ElevenLabs.</>
+                : "Nenhum locutor no catálogo ainda. Peça a um administrador para adicionar."}
+          </div>
         ) : (
           <div className="grade">
             {filtrados.map((v) => {
@@ -235,14 +257,26 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
               const chave = `demo:${v.id}`;
               const tocando = tocador.tocando === chave;
               return (
-                <article key={v.id} className="cartao">
+                <article key={v.id} className={`cartao${v.oculto || v.indisponivel ? " apagado" : ""}`}>
                   <div className="cartao-topo">
                     <span className="avatar" style={{ background: cor }} aria-hidden="true">{v.nome.charAt(0).toUpperCase()}</span>
-                    <div style={{ minWidth: 0 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
                       <h2>{v.nome}</h2>
                       <div className="cartao-info">{v.sexo} · {v.idioma}</div>
                     </div>
+                    {usuario.admin && (
+                      <button type="button" className="editar" onClick={() => { tocador.parar(); setEdicao({ id: v.id }); }} aria-label={`Editar ${v.nome}`} title="Editar locutor">
+                        <IconeEditar />
+                      </button>
+                    )}
                   </div>
+                  {(v.indisponivel || v.oculto || v.saiEm) && (
+                    <div className="selos">
+                      {v.indisponivel && <span className="selo vermelho">Indisponível no ElevenLabs</span>}
+                      {v.oculto && <span className="selo">Oculto da equipe</span>}
+                      {v.saiEm && !v.indisponivel && <span className="selo amarelo">Sai do ar em {diaMes(v.saiEm)}</span>}
+                    </div>
+                  )}
                   <div className="tons">
                     {v.tons.map((t) => <span key={t} className="tom">{t}</span>)}
                   </div>
@@ -257,18 +291,23 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
                       {tocando ? <IconePausa /> : <IconePlay />}
                     </span>
                     <Onda cor={cor} progresso={tocando ? tocador.progresso : null} />
-                    <span className="demo-tempo">{v.previewUrl ? duracao(tocador.duracoes[chave]) || "demo" : "sem demo"}</span>
+                    <span className="demo-tempo">{v.previewUrl ? duracao(tocador.duracoes[chave]) || (v.demoProprio ? "demo próprio" : "demo") : "sem demo"}</span>
                   </button>
                   <div className="cartao-pe">
                     <span>{contagemLocucoes(contagens[v.id] ?? 0)}</span>
-                    <button type="button" className="botao-principal" onClick={() => { tocador.parar(); setAberta(v.id); }}>Gerar locução</button>
+                    <button
+                      type="button"
+                      className={v.indisponivel ? "botao-secundario" : "botao-principal"}
+                      onClick={() => { tocador.parar(); setAberta(v.id); }}
+                    >
+                      {v.indisponivel ? "Ver histórico" : "Gerar locução"}
+                    </button>
                   </div>
                 </article>
               );
             })}
           </div>
         )}
-        <div className="nota">Demos: prévias do próprio ElevenLabs, por enquanto.</div>
       </main>
 
       {vozAberta && (
@@ -278,8 +317,21 @@ export default function Locutores({ usuario, pendencias, comLogin }: { usuario: 
           cor={corDaVoz(vozAberta.id)}
           total={contagens[vozAberta.id] ?? 0}
           tocador={tocador}
+          admin={usuario.admin}
           onFechar={() => { tocador.parar(); setAberta(null); }}
           onGerada={aoGerar}
+          onLocutor={aoSalvarLocutor}
+        />
+      )}
+
+      {edicao && (edicao.id === null || vozEditada) && (
+        <JanelaLocutor
+          key={edicao.id ?? "novo"}
+          locutor={vozEditada}
+          tocador={tocador}
+          onFechar={fecharEdicao}
+          onSalvo={aoSalvarLocutor}
+          onRemovido={aoRemoverLocutor}
         />
       )}
     </div>

@@ -4,6 +4,8 @@
 import "server-only";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { config } from "./config";
 import { LOUDNESS, type Ajustes } from "./modos";
@@ -65,6 +67,29 @@ export function paraWav(mp3: Buffer): Promise<Buffer> {
     "-ar", "48000", "-c:a", "pcm_s24le",
     "-f", "wav", "pipe:1",
   ], mp3);
+}
+
+/**
+ * Converte um demo enviado (MP3, WAV, M4A, AIFF…) para MP3 44,1 kHz 192 kbps, sem mexer no volume:
+ * o demo é do jeito que o locutor entregou. Passa por um arquivo temporário porque
+ * alguns formatos (como M4A) não podem ser lidos em fluxo.
+ */
+export async function paraDemoMp3(original: Buffer): Promise<Buffer> {
+  const pasta = await mkdtemp(path.join(tmpdir(), "demo-"));
+  const entrada = path.join(pasta, "original");
+  try {
+    await writeFile(entrada, original);
+    return await rodarFfmpeg([
+      "-i", entrada,
+      "-vn", "-t", "300",
+      "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k",
+      "-f", "mp3", "pipe:1",
+    ]);
+  } catch {
+    throw new Error("Não foi possível ler esse arquivo de áudio. Envie um MP3, WAV, M4A ou AIFF.");
+  } finally {
+    await rm(pasta, { recursive: true, force: true });
+  }
 }
 
 /** Duração aproximada de um MP3 de 192 kbps (taxa constante). */

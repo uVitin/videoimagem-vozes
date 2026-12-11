@@ -14,13 +14,13 @@ Ordem recomendada: **1 → 2 → 3 → 4**. Leva uns 30 minutos.
 3. Nome: `App Vozes Videoimagem`.
 4. **Restrinja as permissões** (assim, se a chave vazar, ela só serve para isto):
    - Text to Speech: **Access**
-   - Voices: **Read**
+   - Voices: **Write** (lê as vozes e, só quando um administrador pedir, salva uma voz da biblioteca na conta)
    - User: **Read** (é o que mostra os créditos)
    - Todo o resto: **No access**
 5. **Limite de créditos**: coloque um teto mensal para o app (sugestão: `60000`). Assim o app nunca consome o plano inteiro, que também é usado direto no site.
 6. Copie a chave (começa com `sk_`). Ela só aparece uma vez.
 
-> As vozes que aparecem no app são as de **My Voices** da conta. Para adicionar um locutor, adicione a voz na Voice Library do ElevenLabs e clique em **Atualizar lista** no app.
+> A lista de locutores é **do app**, não do site do ElevenLabs: mexer em My Voices não muda nada no app. Para adicionar um locutor, veja "Adicionar locutores" no fim deste guia.
 
 ---
 
@@ -31,7 +31,7 @@ Ordem recomendada: **1 → 2 → 3 → 4**. Leva uns 30 minutos.
    - Nome: `app-vozes`
    - Região: **South America (São Paulo)**
    - Senha do banco: gere uma e guarde no gerenciador de senhas (o app não usa).
-3. Quando o projeto abrir, vá em **SQL Editor → New query**, cole todo o conteúdo do arquivo `supabase/schema.sql` deste projeto e clique em **Run**. Isso cria a tabela do histórico e a pasta privada dos áudios.
+3. Quando o projeto abrir, vá em **SQL Editor → New query**, cole todo o conteúdo do arquivo `supabase/schema.sql` deste projeto e clique em **Run**. Isso cria as tabelas do histórico e do catálogo de locutores e as pastas privadas de áudios e demos. (Se você já tinha rodado uma versão antiga do arquivo, rode de novo: ele só cria o que falta.)
 4. Vá em **Project Settings → API Keys** e anote:
    - **Project URL** (ex.: `https://abcd1234.supabase.co`)
    - **Publishable key** (começa com `sb_publishable_`)
@@ -72,6 +72,7 @@ Faça isto logado com uma conta **@videoimagem.com** que administre o Google Wor
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key do passo 2 |
    | `SUPABASE_SECRET_KEY` | Secret key do passo 2 |
    | `NEXT_PUBLIC_DOMINIO_PERMITIDO` | `videoimagem.com` |
+   | `ADMINS` | e-mails de quem pode adicionar e editar locutores, separados por vírgula (ex.: `vitor@videoimagem.com`) |
 
 4. Clique em **Deploy**. Anote o endereço gerado (ex.: `https://app-vozes.vercel.app`).
 5. No Supabase, **Authentication → URL Configuration**:
@@ -98,9 +99,27 @@ Depois abra `http://localhost:3000`.
 
 O arquivo `.env.local` define o que o teste usa (veja `.env.example`):
 
-- Com `DEV_SEM_LOGIN=1` e `ELEVENLABS_MOCK=1`, o app abre sem login e usa vozes e áudios de teste (um tom, não uma voz), sem gastar créditos. O histórico fica na pasta `.dados-dev/`.
+- Com `DEV_SEM_LOGIN=1` e `ELEVENLABS_MOCK=1`, o app abre sem login (como administrador) e usa um ElevenLabs de teste: áudio é um tom, não uma voz, e nada gasta créditos. O histórico, o catálogo e os demos ficam na pasta `.dados-dev/`.
+- IDs de teste para adicionar: `mock-helena`, `mock-ricardo`, `mock-bia`, `mock-otavio`, `mock-lucia`, `mock-caio`, `mock-emma`, `mock-diego` (vozes "da conta"), `mock-lib-marina` (biblioteca, funciona direto) e `mock-lib-joao` (biblioteca, precisa ser salva na conta).
 - Para testar com o ElevenLabs de verdade, apague `ELEVENLABS_MOCK=1` e coloque `ELEVENLABS_API_KEY=...`. **Isso gasta créditos.**
 - Esses dois atalhos são ignorados em produção: na Vercel o login é sempre obrigatório.
+
+---
+
+## Adicionar locutores (administradores)
+
+O app começa sem locutores. Quem está em `ADMINS` vê o botão **Adicionar locutor** e um lápis em cada cartão.
+
+1. No ElevenLabs, abra a voz (em **My Voices** ou na **Voice Library**), clique nos três pontos e use **Copy voice ID**.
+2. No app, **Adicionar locutor**, cole o ID (ou um link com o ID) e clique em **Buscar**.
+3. Confira nome, sexo, idiomas e entonação, e clique em **Adicionar ao catálogo**.
+4. Se quiser, envie um **demo próprio** (MP3, WAV, M4A ou AIFF, até 50 MB). Também dá para transformar qualquer locução do histórico em demo, com **Usar como demo**.
+
+Pelo lápis do cartão dá para mudar os dados, trocar ou tirar o demo, ocultar o locutor da equipe ou removê-lo do catálogo (o histórico fica guardado).
+
+**Vozes da biblioteca pública.** O app tenta usar a voz direto pelo ID, sem ocupar vaga na conta. Se o ElevenLabs exigir que ela esteja salva em My Voices, o app avisa na hora de gerar; aí o administrador clica em **Salvar na conta do ElevenLabs** (ocupa 1 vaga do plano). Isso ainda não foi testado com a conta real: confira no primeiro uso.
+
+**Se uma voz sumir do ElevenLabs** (apagada da conta ou retirada da biblioteca pelo dono), o cartão continua no app, marcado como **Indisponível no ElevenLabs**: não dá para gerar, mas o histórico e o demo continuam. Quando o ElevenLabs avisa que uma voz da biblioteca vai sair do ar, o cartão mostra a data. O app confere as vozes a cada 10 minutos, ou na hora, pelo botão **Atualizar lista**.
 
 ---
 
@@ -113,6 +132,6 @@ O arquivo `.env.local` define o que o teste usa (veja `.env.example`):
 
 ## Limites do plano gratuito
 
-- **Supabase**: 500 MB de banco e 1 GB de arquivos. Uma locução de 30 s ocupa cerca de 0,7 MB, então cabem perto de 1.400 locuções. Se encher, dá para apagar as antigas.
+- **Supabase**: 500 MB de banco e 1 GB de arquivos. Uma locução de 30 s ocupa cerca de 0,7 MB, então cabem perto de 1.400 locuções. Os demos próprios são convertidos para MP3 e ocupam pouco (cerca de 1,5 MB por minuto). Se encher, dá para apagar as antigas.
 - **Vercel Hobby**: cada geração pode levar até 60 s. Roteiros muito longos (vários minutos de áudio) podem passar disso; nesse caso, divida o roteiro.
 - O plano Hobby da Vercel é para uso não comercial. Se o app virar ferramenta de produção, o plano Pro custa US$ 20 por mês.

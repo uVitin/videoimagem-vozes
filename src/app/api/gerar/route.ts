@@ -1,7 +1,8 @@
 // Gera uma locução: ElevenLabs → tratamento de volume do app → histórico.
 
 import { exigirUsuario } from "@/lib/sessao";
-import { gerarFala, listarLocutores } from "@/lib/elevenlabs";
+import { gerarFala, vozNaoEncontrada } from "@/lib/elevenlabs";
+import { atualizarRegistro, obterRegistro } from "@/lib/catalogo";
 import { duracaoMp3, tratarAudio } from "@/lib/audio";
 import { salvarLocucao } from "@/lib/historico";
 import { respostaDeErro } from "@/lib/erros";
@@ -45,10 +46,25 @@ export async function POST(request: Request) {
   }
 
   try {
-    const voz = (await listarLocutores()).find((v) => v.id === pedido.vozId);
-    if (!voz) return Response.json({ erro: "Essa voz não está mais na conta do ElevenLabs." }, { status: 404 });
+    const voz = await obterRegistro(pedido.vozId);
+    if (!voz) return Response.json({ erro: "Esse locutor não está mais no catálogo do app." }, { status: 404 });
+    if (voz.indisponivel) {
+      return Response.json({ erro: "Essa voz está indisponível no ElevenLabs. O histórico continua aqui, mas não dá para gerar." }, { status: 409 });
+    }
 
-    const { audio, creditos } = await gerarFala({ vozId: voz.id, texto: final, modelo, ajustes });
+    let gerada: Awaited<ReturnType<typeof gerarFala>>;
+    try {
+      gerada = await gerarFala({ vozId: voz.idGeracao, texto: final, modelo, ajustes });
+    } catch (e) {
+      if (!vozNaoEncontrada(e)) throw e;
+      await atualizarRegistro(voz.id, { indisponivel: true, verificadoEm: new Date().toISOString() }).catch(() => null);
+      const erro =
+        voz.situacao === "biblioteca"
+          ? "O ElevenLabs não deixou usar essa voz da biblioteca direto pelo ID. Um administrador pode salvá-la na conta em \"Editar locutor\"."
+          : "O ElevenLabs não encontrou mais essa voz: ela pode ter sido apagada da conta. O histórico continua guardado.";
+      return Response.json({ erro, indisponivel: true }, { status: 409 });
+    }
+    const { audio, creditos } = gerada;
     const tratado = await tratarAudio(audio, ajustes);
 
     const locucao = await salvarLocucao(
