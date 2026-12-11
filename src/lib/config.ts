@@ -1,0 +1,46 @@
+// Leitura central das variáveis de ambiente. Só o servidor importa este arquivo.
+
+const isProd = process.env.NODE_ENV === "production";
+
+function texto(nome: string): string {
+  return (process.env[nome] ?? "").trim();
+}
+
+export const config = {
+  isProd,
+
+  dominioPermitido: (texto("NEXT_PUBLIC_DOMINIO_PERMITIDO") || "videoimagem.com").toLowerCase(),
+
+  elevenLabsKey: texto("ELEVENLABS_API_KEY"),
+
+  supabaseUrl: texto("NEXT_PUBLIC_SUPABASE_URL"),
+  supabasePublishableKey: texto("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"),
+  supabaseSecretKey: texto("SUPABASE_SECRET_KEY"),
+
+  // Atalhos só para desenvolvimento local. Em produção são sempre ignorados.
+  devSemLogin: !isProd && texto("DEV_SEM_LOGIN") === "1",
+  mockElevenLabs: !isProd && texto("ELEVENLABS_MOCK") === "1",
+
+  ffmpegPath: texto("FFMPEG_PATH"),
+};
+
+export const supabaseConfigurado = Boolean(
+  config.supabaseUrl && config.supabasePublishableKey && config.supabaseSecretKey,
+);
+
+export function emailPermitido(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return email.toLowerCase().endsWith("@" + config.dominioPermitido);
+}
+
+/** O que falta configurar para o app funcionar de verdade (vazio = tudo certo). */
+export function pendenciasDeConfiguracao(): string[] {
+  const faltando: string[] = [];
+  if (!config.elevenLabsKey && !config.mockElevenLabs) faltando.push("ELEVENLABS_API_KEY");
+  if (!supabaseConfigurado && !(config.devSemLogin && !isProd)) {
+    if (!config.supabaseUrl) faltando.push("NEXT_PUBLIC_SUPABASE_URL");
+    if (!config.supabasePublishableKey) faltando.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+    if (!config.supabaseSecretKey) faltando.push("SUPABASE_SECRET_KEY");
+  }
+  return faltando;
+}
