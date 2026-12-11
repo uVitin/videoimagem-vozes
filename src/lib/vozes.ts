@@ -50,6 +50,28 @@ const IDIOMAS: Record<string, string> = {
   ar: "Árabe",
   hi: "Hindi",
   tr: "Turco",
+  uk: "Ucraniano",
+  ms: "Malaio",
+  ro: "Romeno",
+  hr: "Croata",
+  vi: "Vietnamita",
+  no: "Norueguês",
+  nb: "Norueguês",
+  da: "Dinamarquês",
+  sv: "Sueco",
+  fi: "Finlandês",
+  cs: "Tcheco",
+  sk: "Eslovaco",
+  el: "Grego",
+  hu: "Húngaro",
+  bg: "Búlgaro",
+  id: "Indonésio",
+  ta: "Tâmil",
+  fil: "Filipino",
+  tl: "Filipino",
+  he: "Hebraico",
+  th: "Tailandês",
+  ca: "Catalão",
 };
 
 const TONS: Record<string, string> = {
@@ -83,7 +105,8 @@ function capitalizar(s: string): string {
 }
 
 function nomeDoIdioma(codigo: string, locale?: string | null, sotaque?: string | null): string {
-  const c = codigo.toLowerCase().slice(0, 2);
+  const minusculo = codigo.toLowerCase();
+  const c = IDIOMAS[minusculo.slice(0, 3)] ? minusculo.slice(0, 3) : minusculo.slice(0, 2);
   if (c === "pt") {
     const portugal = (locale ?? "").toLowerCase() === "pt-pt" || /portug|european/i.test(sotaque ?? "");
     return portugal ? "Português (PT)" : "Português (BR)";
