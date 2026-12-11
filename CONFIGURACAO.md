@@ -72,7 +72,7 @@ Faça isto logado com uma conta **@videoimagem.com** que administre o Google Wor
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key do passo 2 |
    | `SUPABASE_SECRET_KEY` | Secret key do passo 2 |
    | `NEXT_PUBLIC_DOMINIO_PERMITIDO` | `videoimagem.com` |
-   | `ADMINS` | e-mails de quem pode adicionar e editar locutores, separados por vírgula (ex.: `vitor@videoimagem.com`) |
+   | `ADMINS` | opcional. Sem ela, todo mundo da empresa pode adicionar e editar locutores. Para restringir, ponha os e-mails separados por vírgula (ex.: `vitor@videoimagem.com`) |
 
 4. Clique em **Deploy**. Anote o endereço gerado (ex.: `https://app-vozes.vercel.app`).
 5. No Supabase, **Authentication → URL Configuration**:
@@ -108,7 +108,7 @@ O arquivo `.env.local` define o que o teste usa (veja `.env.example`):
 
 ## Adicionar locutores (administradores)
 
-O app começa sem locutores. Quem está em `ADMINS` vê o botão **Adicionar locutor** e um lápis em cada cartão.
+O app começa sem locutores. Todo mundo que entra com o e-mail da empresa vê o botão **Adicionar locutor** e um lápis em cada cartão (se a variável `ADMINS` estiver preenchida, só os e-mails dela).
 
 1. No ElevenLabs, abra a voz (em **My Voices** ou na **Voice Library**), clique nos três pontos e use **Copy voice ID**.
 2. No app, **Adicionar locutor**, cole o ID (ou um link com o ID) e clique em **Buscar**.

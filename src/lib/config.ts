@@ -24,6 +24,7 @@ export const config = {
   ffmpegPath: texto("FFMPEG_PATH"),
 
   // E-mails que podem adicionar, editar e remover locutores (separados por vírgula).
+  // Vazio = todo mundo que entra com o e-mail da empresa é administrador.
   admins: texto("ADMINS")
     .split(/[,;\s]+/)
     .map((e) => e.trim().toLowerCase())
@@ -39,11 +40,15 @@ export function emailPermitido(email: string | null | undefined): boolean {
   return email.toLowerCase().endsWith("@" + config.dominioPermitido);
 }
 
-/** Administradores cuidam do catálogo de locutores. No teste local sem login, o usuário de teste é administrador. */
+/**
+ * Administradores cuidam do catálogo de locutores. Sem ADMINS, toda conta do domínio da empresa é
+ * administradora; com ADMINS, só os e-mails da lista. No teste local sem login, o usuário de teste é administrador.
+ */
 export function ehAdmin(email: string | null | undefined): boolean {
   if (config.devSemLogin) return true;
-  if (!email) return false;
-  return config.admins.includes(email.toLowerCase());
+  if (!emailPermitido(email)) return false;
+  if (config.admins.length === 0) return true;
+  return config.admins.includes(email!.toLowerCase());
 }
 
 /** O que falta configurar para o app funcionar de verdade (vazio = tudo certo). */
@@ -55,6 +60,5 @@ export function pendenciasDeConfiguracao(): string[] {
     if (!config.supabasePublishableKey) faltando.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
     if (!config.supabaseSecretKey) faltando.push("SUPABASE_SECRET_KEY");
   }
-  if (config.admins.length === 0 && !config.devSemLogin) faltando.push("ADMINS");
   return faltando;
 }
